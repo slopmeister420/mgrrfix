@@ -1,0 +1,7 @@
+/build/
+/dist/
+/research/
+/external/libmem-i686/
+/external/asi-loader/
+__pycache__/
+*.log

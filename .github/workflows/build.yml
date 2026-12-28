@@ -1,0 +1,45 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Build and package
+        shell: pwsh
+        run: |
+          ./build.ps1
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { $env:GITHUB_SHA.Substring(0, 7) }
+          Compress-Archive dist/MGRRFix/* "MGRRFix-$version.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MGRRFix
+          path: MGRRFix-*.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: MGRRFix
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" MGRRFix-*.zip --repo "$GITHUB_REPOSITORY" --title "MGRRFix ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
